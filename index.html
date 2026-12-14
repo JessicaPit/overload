@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overload</title>
+<meta name="theme-color" content="#faf9f5">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: ruhig, warm, schlicht. IDEA: ein gemeinsamer Notizblock für zwei.
+   PICTURE: die Liste. COLOUR/TYPE: warmes Off-White, dunkle Tinte, Eisenhower-Farben; Inter.
+   LAYOUT: eine Spalte, Handy zuerst, Reiter unten. */
+:root{color-scheme:light dark;--bg:light-dark(#faf9f5,#1f1e1c);--card:light-dark(#fff,#2a2926);--ink:light-dark(#2b2a27,#ece9e2);--mute:light-dark(#77736a,#a39f95);--line:light-dark(#e8e5dc,#3a3934);--acc:light-dark(#c4623f,#e08a68);--A:#c8553d;--B:#3f78b5;--C:#cf9a2e;--D:#8f8b82}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+input,select{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px;width:100%}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{min-height:46px;padding:0 18px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.wrap{max-width:640px;margin:0 auto;padding:20px 16px 110px}
+h1{font-size:32px;line-height:1.05;font-weight:600;margin:4px 0 16px}
+h2{font-size:20px;margin:24px 0 10px;font-weight:600}
+.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stack{display:grid;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:none;font-size:14px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.chip.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ ANMELDUNG ============ -->
+<section id="v-auth" class="wrap" hidden>
+<h1>Overload</h1>
+<p class="mute">Wer denkt bei euch an was? Overload macht sichtbar, wie sich der Mental Load verteilt.</p>
+<form id="authf" class="card stack" style="margin-top:20px">
+<label class="stack" style="gap:4px"><span class="mute">E-Mail</span><input id="au-mail" type="email" autocomplete="email" required></label>
+<label class="stack" style="gap:4px"><span class="mute">Passwort (mind. 8 Zeichen)</span><input id="au-pw" type="password" autocomplete="current-password" minlength="8" required></label>
+<button class="btn" id="au-go">Anmelden</button>
+<button type="button" class="btn ghost" id="au-switch">Noch kein Konto? Registrieren</button>
+<p class="mute" id="au-msg"></p>
+</form>
+</section>
+
+<!-- ============ ERSTE EINRICHTUNG ============ -->
+<section id="v-onb" class="wrap" hidden>
+<h1>Willkommen</h1>
+<form id="onbf" class="card stack">
+<label class="stack" style="gap:4px"><span class="mute">Wie heißt du? (So sieht dich dein Partner.)</span><input id="onb-name" required maxlength="40"></label>
+<div class="stack" style="gap:6px"><span class="mute">Sollen Pop-ups auch nachts kommen? Das gilt später für euch beide und lässt sich jederzeit ändern.</span>
+<div class="row"><button type="button" class="chip on" data-n="0">Nein, Nachtruhe einhalten</button><button type="button" class="chip" data-n="1">Ja, Nachtruhe ignorieren</button></div></div>
+<button class="btn">Los geht's</button>
+</form>
+</section>
+
+<!-- ============ HAUPTANSICHT ============ -->
+<main id="v-main" hidden>
+<div class="wrap">
+<style>
+.tab-v[hidden]{display:none}
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;max-width:160px;min-height:58px;border:0;background:none;font-size:13px;color:var(--mute);cursor:pointer;font-weight:500}
+.nav button[aria-selected=true]{color:var(--ink)}
+.nav button[aria-selected=true]::before{content:"";display:block;width:24px;height:3px;border-radius:2px;background:var(--acc);margin:0 auto 6px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+</style>
+<div class="head"><h1 id="hello">Overload</h1><span class="mute" id="who"></span></div>
+
+<!-- Aufgaben -->
+<div class="tab-v" id="t-list">
+<style>
+.newf{display:grid;gap:10px}
+.prio{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.prio button{min-height:52px;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer;font-size:12px;line-height:1.25;padding:4px}
+.prio button b{display:block;font-size:16px}
+.prio button.on{border-width:2px;border-color:var(--pc)}
+.list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.item{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--pc);border-radius:12px;padding:10px 10px 10px 6px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 4px}
+.chk{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;cursor:pointer;grid-row:span 2}
+.chk span{width:22px;height:22px;border:2px solid var(--mute);border-radius:6px}
+.ttl{padding:9px 2px 0;font-size:16px;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute);padding-bottom:2px}
+.tag{border:1px solid var(--line);border-radius:12px;padding:1px 8px;white-space:nowrap}
+.tag.wait{border-style:dashed}
+.ico{width:36px;height:32px;border:1px solid var(--line);border-radius:16px;background:none;display:inline-grid;place-items:center;cursor:pointer;color:var(--mute);text-decoration:none}
+.ico svg{width:17px;height:17px}
+.late{color:var(--A);font-weight:500}
+.empty{color:var(--mute);text-align:center;padding:36px 0}
+</style>
+<details class="card" id="newbox" open>
+<summary style="cursor:pointer;font-weight:600">Neue Aufgabe</summary>
+<form class="newf" id="newf" style="margin-top:12px">
+<input id="n-title" placeholder="Was ist dir aufgefallen?" maxlength="200" required aria-label="Aufgabe">
+<div class="prio" id="n-prio"></div>
+<div class="row"><select id="n-mode" style="width:auto"><option value="keins">Kein Datum</option><option value="datum">Datum</option><option value="zeit">Datum + Uhrzeit</option></select>
+<input id="n-date" type="date" style="width:auto" hidden><input id="n-time" type="time" style="width:auto" hidden></div>
+<div class="row"><input id="n-dur" type="number" inputmode="numeric" min="1" placeholder="Dauer in Min. (freiwillig)" style="flex:1"><label class="row mute" style="gap:6px"><input id="n-priv" type="checkbox" style="width:20px;min-height:20px"> privat</label></div>
+<button class="btn">Eintragen</button>
+</form>
+</details>
+<ul class="list" id="list"></ul>
+</div>
+
+<!-- Archiv -->
+<div class="tab-v" id="t-arc" hidden>
+<input id="q" placeholder="Archiv durchsuchen …" aria-label="Archiv durchsuchen">
+<ul class="list" id="alist"></ul>
+</div>
+
+<!-- Partner -->
+<div class="tab-v" id="t-par" hidden><div id="par" class="stack"></div></div>
+
+<!-- Einstellungen -->
+<div class="tab-v" id="t-set" hidden>
+<form id="setf" class="card stack">
+<label class="stack" style="gap:4px"><span class="mute">Dein Name</span><input id="s-name" maxlength="40"></label>
+<label class="row" style="gap:10px"><input id="s-ign" type="checkbox" style="width:22px;min-height:22px"><span><b>Nachtruhe ignorieren</b><br><span class="mute">Pop-ups kommen auch nachts. Gilt für euch beide.</span></span></label>
+<div class="row"><label class="stack" style="gap:4px;flex:1"><span class="mute">Nachtruhe von</span><input id="s-von" type="time"></label><label class="stack" style="gap:4px;flex:1"><span class="mute">bis</span><input id="s-bis" type="time"></label></div>
+<div class="row"><label class="stack" style="gap:4px;flex:1"><span class="mute">D-Sammelnachricht am</span><select id="s-dtag"></select></label><label class="stack" style="gap:4px;flex:1"><span class="mute">um</span><input id="s-dzeit" type="time"></label></div>
+<label class="stack" style="gap:4px"><span class="mute">Wochenauswertung sonntags um</span><input id="s-ausw" type="time"></label>
+<button class="btn">Speichern</button>
+</form>
+<p style="margin-top:16px"><button class="btn ghost" id="logout">Abmelden</button></p>
+<p class="mute">Overload · Version 0.1</p>
+</div>
+</div>
+<nav class="nav" role="tablist">
+<button role="tab" data-t="t-list" aria-selected="true">Aufgaben</button>
+<button role="tab" data-t="t-arc" aria-selected="false">Archiv</button>
+<button role="tab" data-t="t-par" aria-selected="false">Partner</button>
+<button role="tab" data-t="t-set" aria-selected="false">Einstellungen</button>
+</nav>
+</main>
+
+<!-- ============ DIALOGE ============ -->
+<style>
+.ov{position:fixed;inset:0;background:#0007;display:grid;place-items:end center;padding:16px;z-index:9}
+.dlg{background:var(--bg);border-radius:18px;padding:20px;width:100%;max-width:520px;display:grid;gap:12px;max-height:90vh;overflow:auto}
+.dlg h3{margin:0;font-size:20px}
+.big{font-size:20px;font-weight:600;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:14px;max-width:90vw;z-index:10}
+</style>
+<div class="ov" id="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+(()=>{
+/* ---------- Einstellungen der Verbindung (öffentlich, siehe Theorieblock) ---------- */
+const SB_URL = "https://gdzolhegggkbjdcxsnda.supabase.co";
+const SB_KEY = "sb_publishable_MKaRf_5dqjH1LKnUgV94-w_K2nht5kF";
+const VERSION = "0.1";
+
+/* ---------- Alle Texte an einer Stelle (Vorbereitung Mehrsprachigkeit) ---------- */
+const PRIO = {A:{n:"Wichtig & dringend",k:"sofort"},B:{n:"Wichtig",k:"planen"},C:{n:"Dringend",k:"kurz halten"},D:{n:"Weder noch",k:"später"}};
+const TAGE = ["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
+const CAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+const DEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>';
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+function toast(m){$("toast").textContent=m;$("toast").hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").hidden=true,3500)}
+function fail(e){console.error(e);toast("Fehler: "+(e&&e.message||e))}
+
+if(!window.supabase){document.body.innerHTML='<p class="wrap">Die App konnte nicht geladen werden. Bitte Internetverbindung prüfen und neu laden.</p>';return}
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+let user=null, me=null, partner=null, couple=null, tasks=[], reqs=[], newPrio="", popupOpen=false;
+
+/* ---------- Ansichten ---------- */
+function show(v){for(const id of ["v-auth","v-onb","v-main"])$(id).hidden=id!==v}
+document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".nav button").forEach(x=>x.setAttribute("aria-selected",x===b));
+  document.querySelectorAll(".tab-v").forEach(t=>t.hidden=t.id!==b.dataset.t);
+});
+
+/* ---------- Anmeldung ---------- */
+let regMode=false;
+$("au-switch").onclick=()=>{regMode=!regMode;$("au-go").textContent=regMode?"Konto anlegen":"Anmelden";$("au-switch").textContent=regMode?"Schon ein Konto? Anmelden":"Noch kein Konto? Registrieren";$("au-msg").textContent=""};
+$("authf").onsubmit=async e=>{
+  e.preventDefault();$("au-msg").textContent="Einen Moment …";
+  const email=$("au-mail").value.trim(), password=$("au-pw").value;
+  const {data,error}=regMode?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+  if(error){$("au-msg").textContent=error.message==="Invalid login credentials"?"E-Mail oder Passwort stimmt nicht.":error.message;return}
+  if(regMode&&!data.session){$("au-msg").textContent="Konto angelegt. Bitte bestätige die E-Mail und melde dich dann an.";return}
+  $("au-msg").textContent="";
+};
+$("logout").onclick=()=>sb.auth.signOut();
+let started=false;
+sb.auth.onAuthStateChange((_ev,session)=>{const u=session&&session.user||null;if(!started||(u&&u.id)!==(user&&user.id)){started=true;user=u;setTimeout(start,0)}});
+
+async function start(){
+  if(!user){show("v-auth");return}
+  await loadAll();
+  if(!me){toast("Profil nicht gefunden.");show("v-auth");return}
+  if(!me.name){show("v-onb");return}
+  show("v-main");renderAll();
+}
+
+/* ---------- Erste Einrichtung ---------- */
+let onbIgn=false;
+document.querySelectorAll("#onbf [data-n]").forEach(b=>b.onclick=()=>{onbIgn=b.dataset.n==="1";document.querySelectorAll("#onbf [data-n]").forEach(x=>x.classList.toggle("on",x===b))});
+$("onbf").onsubmit=async e=>{
+  e.preventDefault();
+  const name=$("onb-name").value.trim();if(!name)return;
+  let r=await sb.from("profiles").update({name}).eq("id",user.id);if(r.error)return fail(r.error);
+  r=await sb.from("couples").update({nachtruhe_ignorieren:onbIgn}).eq("id",me.couple_id);if(r.error)return fail(r.error);
+  start();
+};
+
+/* ---------- Daten laden ---------- */
+async function loadAll(){
+  const [p,c,t,r]=await Promise.all([
+    sb.from("profiles").select("*"),
+    sb.from("couples").select("*").maybeSingle(),
+    sb.from("tasks").select("*"),
+    sb.from("partner_requests").select("*").eq("status","offen")
+  ]);
+  for(const x of [p,c,t,r]) if(x.error) return fail(x.error);
+  me=p.data.find(x=>x.id===user.id)||null;
+  partner=p.data.find(x=>x.id!==user.id)||null;
+  couple=c.data; tasks=t.data; reqs=r.data;
+}
+async function refresh(){if(!user||!me||!me.name)return;await loadAll();renderAll()}
+setInterval(refresh,60000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refresh()});
+
+/* ---------- Hilfen ---------- */
+const pname=id=>id===user.id?"Ich":(partner&&id===partner.id?partner.name||"Partner":"?");
+const ORD={A:0,B:1,C:2,D:3};
+function dueStr(t){return t.faellig_datum?(t.faellig_datum+(t.faellig_zeit?"T"+t.faellig_zeit.slice(0,5):"")):""}
+function today(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function fmtDue(t){if(!t.faellig_datum)return"";const[y,m,d]=t.faellig_datum.split("-");const w=new Date(+y,+m-1,+d).toLocaleDateString("de-DE",{weekday:"short"});return w+", "+d+"."+m+"."+(t.faellig_zeit?" "+t.faellig_zeit.slice(0,5)+" Uhr":"")}
+function calLink(t){
+  const c=t.faellig_datum.replace(/-/g,"");let dates;
+  if(t.faellig_zeit){const s=new Date(t.faellig_datum+"T"+t.faellig_zeit.slice(0,5)),e=new Date(s.getTime()+30*60000);
+    const f=x=>x.getFullYear()+pad(x.getMonth()+1)+pad(x.getDate())+"T"+pad(x.getHours())+pad(x.getMinutes())+"00";dates=f(s)+"/"+f(e)}
+  else{const[y,m,d]=t.faellig_datum.split("-"),n=new Date(+y,+m-1,+d+1);dates=c+"/"+n.getFullYear()+pad(n.getMonth()+1)+pad(n.getDate())}
+  return"https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(t.titel)+"&dates="+dates+"&ctz=Europe/Berlin";
+}
+const isPopup=t=>t.eingetragen_von!==user.id&&!t.antwort&&!t.privat&&!t.erledigt_am;
+
+/* ---------- Darstellung ---------- */
+function renderAll(){
+  $("hello").textContent="Hallo "+(me.name||"");
+  $("who").textContent=partner?"mit "+(partner.name||partner.email):"noch ohne Partner";
+  renderList();renderArc();renderPar();renderSet();
+  nextPopup();
+}
+function renderPrio(){
+  $("n-prio").innerHTML=Object.keys(PRIO).map(k=>'<button type="button" data-p="'+k+'" style="--pc:var(--'+k+')" class="'+(newPrio===k?"on":"")+'"><b><span class="dot" style="background:var(--'+k+')"></span> '+k+'</b>'+PRIO[k].n+'</button>').join("");
+}
+function renderList(){
+  const act=tasks.filter(t=>!t.erledigt_am&&!isPopup(t)).sort((a,b)=>ORD[a.prioritaet]-ORD[b.prioritaet]||(dueStr(a)||"9").localeCompare(dueStr(b)||"9")||a.eingetragen_am.localeCompare(b.eingetragen_am));
+  $("list").innerHTML=act.length?act.map(row).join(""):'<li class="empty">Nichts offen.</li>';
+}
+function row(t){
+  const late=t.faellig_datum&&t.faellig_datum<today();
+  let zu;
+  if(t.privat)zu='<span class="tag">privat</span>';
+  else if(t.zustaendig)zu='<span class="tag">'+esc(pname(t.zustaendig))+'</span>';
+  else if(partner&&t.eingetragen_von===user.id)zu='<span class="tag wait">wartet auf '+esc(partner.name||"Partner")+'</span>';
+  else zu="";
+  return'<li class="item" data-id="'+esc(t.id)+'" style="--pc:var(--'+t.prioritaet+')">'+
+   '<button class="chk" data-a="done" aria-label="Erledigt"><span></span></button>'+
+   '<div class="ttl">'+esc(t.titel)+'</div>'+
+   '<div class="meta"><span class="tag" style="border-color:var(--'+t.prioritaet+')">'+t.prioritaet+' · '+esc(PRIO[t.prioritaet].n)+'</span>'+zu+
+   (t.faellig_datum?'<span class="'+(late?"late":"")+'">'+esc(fmtDue(t))+'</span>':"")+
+   (t.geschaetzte_dauer_min?'<span>~'+t.geschaetzte_dauer_min+' Min.</span>':"")+
+   (t.faellig_datum?'<a class="ico" href="'+esc(calLink(t))+'" target="_blank" rel="noopener" aria-label="In Google Kalender eintragen">'+CAL+'</a>':"")+
+   (t.eingetragen_von===user.id?'<button class="ico" data-a="del" aria-label="Löschen">'+DEL+'</button>':"")+
+   '</div></li>';
+}
+function renderArc(){
+  const q=$("q").value.trim().toLowerCase();
+  const arc=tasks.filter(t=>t.erledigt_am&&(!q||t.titel.toLowerCase().includes(q))).sort((a,b)=>b.erledigt_am.localeCompare(a.erledigt_am));
+  $("alist").innerHTML=arc.length?arc.map(t=>'<li class="item" data-id="'+esc(t.id)+'" style="--pc:var(--'+t.prioritaet+');grid-template-columns:1fr;padding:12px"><div><b>'+esc(t.titel)+'</b></div><div class="meta">Erledigt am '+new Date(t.erledigt_am).toLocaleDateString("de-DE")+' von '+(t.erledigt_beide?"beiden":esc(pname(t.erledigt_von)))+(t.tatsaechliche_dauer_min?' · '+t.tatsaechliche_dauer_min+' Min.':'')+'</div><div class="row"><button class="chip on" data-a="again">Wieder in die Liste</button></div></li>').join(""):'<li class="empty">Noch nichts erledigt.</li>';
+}
+function renderPar(){
+  let h="";
+  if(partner){
+    h='<div class="card stack"><b>Verknüpft mit '+esc(partner.name||"")+'</b><span class="mute">'+esc(partner.email)+'</span><span class="mute">Die Verknüpfung lässt sich nur gemeinsam lösen. Diese Funktion folgt in einer späteren Version.</span></div>';
+  }else{
+    const inc=reqs.filter(r=>r.von!==user.id), out=reqs.filter(r=>r.von===user.id);
+    h+=inc.map(r=>'<div class="card stack"><b>Partner-Anfrage</b><span class="mute">Eine Person möchte sich mit dir verknüpfen. Deine bisherigen Aufgaben ziehen dabei mit um.</span><div class="row"><button class="btn" data-acc="'+esc(r.id)+'">Annehmen</button><button class="btn ghost" data-dec="'+esc(r.id)+'">Ablehnen</button></div></div>').join("");
+    h+='<form class="card stack" id="reqf"><b>Wer ist dein Partner?</b><span class="mute">Gib die E-Mail-Adresse ein, mit der sich dein Partner bei Overload registriert hat. Dein Partner muss die Verknüpfung bestätigen.</span><input id="r-mail" type="email" required placeholder="E-Mail des Partners"><button class="btn">Anfrage senden</button></form>';
+    h+=out.map(r=>'<p class="mute">Anfrage an '+esc(r.an_email)+' gesendet, wartet auf Bestätigung.</p>').join("");
+  }
+  $("par").innerHTML=h;
+  const f=$("reqf");if(f)f.onsubmit=async e=>{e.preventDefault();const an_email=$("r-mail").value.trim().toLowerCase();
+    if(an_email===(me.email||"").toLowerCase())return toast("Das ist deine eigene Adresse.");
+    const r=await sb.from("partner_requests").insert({an_email});if(r.error)return fail(r.error);toast("Anfrage gesendet");refresh()};
+}
+function renderSet(){
+  $("s-name").value=me.name||"";
+  if(!couple)return;
+  $("s-ign").checked=couple.nachtruhe_ignorieren;
+  $("s-von").value=couple.nachtruhe_von.slice(0,5);$("s-bis").value=couple.nachtruhe_bis.slice(0,5);
+  $("s-dtag").innerHTML=TAGE.map((d,i)=>'<option value="'+i+'"'+(i===couple.d_sammel_wochentag?" selected":"")+'>'+d+'</option>').join("");
+  $("s-dzeit").value=couple.d_sammel_uhrzeit.slice(0,5);$("s-ausw").value=couple.auswertung_uhrzeit.slice(0,5);
+}
+
+/* ---------- Neue Aufgabe ---------- */
+$("n-prio").onclick=e=>{const b=e.target.closest("[data-p]");if(b){newPrio=b.dataset.p;renderPrio()}};
+$("n-mode").onchange=()=>{const m=$("n-mode").value;$("n-date").hidden=m==="keins";$("n-time").hidden=m!=="zeit";if(m!=="keins"&&!$("n-date").value)$("n-date").value=today()};
+$("newf").onsubmit=async e=>{
+  e.preventDefault();
+  if(!newPrio)return toast("Bitte eine Priorität wählen (Pflichtfeld).");
+  const m=$("n-mode").value,dur=parseInt($("n-dur").value,10);
+  const row={titel:$("n-title").value.trim(),prioritaet:newPrio,privat:$("n-priv").checked,
+    faellig_datum:m==="keins"?null:($("n-date").value||null),faellig_zeit:m==="zeit"?($("n-time").value||null):null,
+    geschaetzte_dauer_min:dur>0?dur:null};
+  if(!row.titel)return;
+  const r=await sb.from("tasks").insert(row);if(r.error)return fail(r.error);
+  $("newf").reset();newPrio="";renderPrio();$("n-date").hidden=$("n-time").hidden=true;
+  toast(row.privat||!partner?"Eingetragen":"Eingetragen. Dein Partner sieht die Aufgabe zu einem zufälligen Zeitpunkt.");
+  refresh();
+};
+
+/* ---------- Aktionen in der Liste ---------- */
+const byId=id=>tasks.find(t=>t.id===id);
+$("list").onclick=async e=>{
+  const b=e.target.closest("[data-a]");if(!b)return;const t=byId(b.closest("[data-id]").dataset.id);if(!t)return;
+  if(b.dataset.a==="done")doneDialog(t);
+  if(b.dataset.a==="del"){if(!confirm("Aufgabe „"+t.titel+"“ löschen?"))return;const r=await sb.from("tasks").delete().eq("id",t.id);if(r.error)return fail(r.error);refresh()}
+};
+$("alist").onclick=async e=>{
+  const b=e.target.closest("[data-a=again]");if(!b)return;const t=byId(b.closest("[data-id]").dataset.id);if(!t)return;
+  const r=await sb.from("tasks").insert({titel:t.titel,prioritaet:t.prioritaet,privat:t.privat,geschaetzte_dauer_min:t.geschaetzte_dauer_min});
+  if(r.error)return fail(r.error);toast("Wieder in der Liste");refresh();
+};
+$("q").oninput=renderArc;
+$("par").onclick=async e=>{
+  const a=e.target.closest("[data-acc]"),d=e.target.closest("[data-dec]");
+  if(a){const r=await sb.rpc("partner_annehmen",{p_anfrage:a.dataset.acc});if(r.error)return fail(r.error);toast("Ihr seid jetzt verknüpft.");refresh()}
+  if(d){const r=await sb.rpc("partner_ablehnen",{p_anfrage:d.dataset.dec});if(r.error)return fail(r.error);refresh()}
+};
+$("setf").onsubmit=async e=>{
+  e.preventDefault();
+  let r=await sb.from("profiles").update({name:$("s-name").value.trim()||me.name}).eq("id",user.id);if(r.error)return fail(r.error);
+  r=await sb.from("couples").update({nachtruhe_ignorieren:$("s-ign").checked,nachtruhe_von:$("s-von").value,nachtruhe_bis:$("s-bis").value,
+    d_sammel_wochentag:+$("s-dtag").value,d_sammel_uhrzeit:$("s-dzeit").value,auswertung_uhrzeit:$("s-ausw").value}).eq("id",couple.id);
+  if(r.error)return fail(r.error);toast("Gespeichert");refresh();
+};
+
+/* ---------- Dialoge ---------- */
+function openDlg(html){$("dlg").innerHTML=html;$("ov").hidden=false}
+function closeDlg(){$("ov").hidden=true;$("dlg").innerHTML=""}
+
+// Pop-up: neue Aufgabe vom Partner (Sperre, bis beantwortet)
+function nextPopup(){
+  if(popupOpen)return;const t=tasks.find(isPopup);if(!t)return;popupOpen=true;
+  openDlg('<span class="mute">Neue Aufgabe von '+esc(pname(t.eingetragen_von))+'</span><div class="big">'+esc(t.titel)+'</div>'+
+   '<div class="meta"><span class="tag" style="border-color:var(--'+t.prioritaet+')">'+t.prioritaet+' · '+esc(PRIO[t.prioritaet].n)+'</span>'+(t.faellig_datum?'<span>'+esc(fmtDue(t))+'</span>':'')+'</div>'+
+   '<button class="btn" data-ans="ich">Erledige ich</button><button class="btn ghost" data-ans="du">Bitte erledige DU das</button>');
+  $("dlg").onclick=async e=>{const b=e.target.closest("[data-ans]");if(!b)return;
+    const ans=b.dataset.ans;
+    const r=await sb.from("tasks").update({antwort:ans,zustaendig:ans==="ich"?user.id:t.eingetragen_von,zugewiesen_am:new Date().toISOString()}).eq("id",t.id);
+    if(r.error)return fail(r.error);
+    t.antwort=ans;t.zustaendig=ans==="ich"?user.id:t.eingetragen_von;popupOpen=false;closeDlg();renderList();nextPopup();};
+}
+
+// Erledigen: wer und wie lange?
+function doneDialog(t){
+  let who=user.id,both=false,dur=t.geschaetzte_dauer_min||null;
+  const draw=()=>{
+    openDlg('<h3>Erledigt</h3><div class="big" style="font-size:17px">'+esc(t.titel)+'</div>'+
+     '<span class="mute">Wer hat es erledigt?</span><div class="row"><button class="chip'+(!both&&who===user.id?" on":"")+'" data-w="me">Ich</button>'+
+     (partner?'<button class="chip'+(!both&&who===partner.id?" on":"")+'" data-w="p">'+esc(partner.name||"Partner")+'</button><button class="chip'+(both?" on":"")+'" data-w="both">Beide</button>':"")+'</div>'+
+     '<span class="mute">Wie lange hat es gedauert? (Minuten)</span><div class="row">'+[5,15,30,60,120].map(m=>'<button class="chip'+(dur===m?" on":"")+'" data-d="'+m+'">'+m+'</button>').join("")+
+     (t.geschaetzte_dauer_min?'<button class="chip" data-d="'+t.geschaetzte_dauer_min+'">Schätzung: '+t.geschaetzte_dauer_min+'</button>':"")+'</div>'+
+     '<input id="d-min" type="number" inputmode="numeric" min="1" placeholder="oder eigene Zahl" value="'+(dur||"")+'">'+
+     '<button class="btn" data-ok="1">Ins Archiv</button><button class="btn ghost" data-x="1">Abbrechen</button>');
+  };
+  draw();
+  $("dlg").onclick=async e=>{
+    const w=e.target.closest("[data-w]"),d=e.target.closest("[data-d]");
+    if(w){both=w.dataset.w==="both";who=w.dataset.w==="p"?partner.id:user.id;dur=parseInt($("d-min").value,10)||dur;draw();return}
+    if(d){dur=+d.dataset.d;draw();return}
+    if(e.target.closest("[data-x]"))return closeDlg();
+    if(e.target.closest("[data-ok]")){
+      const m=parseInt($("d-min").value,10);
+      const r=await sb.from("tasks").update({erledigt_am:new Date().toISOString(),erledigt_von:who,erledigt_beide:both,tatsaechliche_dauer_min:m>0?m:null}).eq("id",t.id);
+      if(r.error)return fail(r.error);closeDlg();toast("Ins Archiv verschoben");refresh();
+    }
+  };
+}
+
+renderPrio();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
