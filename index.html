@@ -129,7 +129,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 <button class="btn">Speichern</button>
 </form>
 <p style="margin-top:16px"><button class="btn ghost" id="logout">Abmelden</button></p>
-<p class="mute">Overload · Version 0.2</p>
+<p class="mute">Overload · Version 0.3</p>
 </div>
 </div>
 <nav class="nav" role="tablist">
@@ -146,7 +146,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 .dlg{background:var(--bg);border-radius:18px;padding:20px;width:100%;max-width:520px;display:grid;gap:12px;max-height:90vh;overflow:auto}
 .dlg h3{margin:0;font-size:20px}
 .big{font-size:20px;font-weight:600;overflow-wrap:anywhere}
-.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:14px;max-width:90vw;z-index:10}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:14px;max-width:90vw;z-index:10}
 </style>
 <div class="ov" id="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
@@ -157,7 +157,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 /* ---------- Einstellungen der Verbindung (öffentlich, siehe Theorieblock) ---------- */
 const SB_URL = "https://gdzolhegggkbjdcxsnda.supabase.co";
 const SB_KEY = "sb_publishable_MKaRf_5dqjH1LKnUgV94-w_K2nht5kF";
-const VERSION = "0.2";
+const VERSION = "0.3";
 
 /* ---------- Alle Texte an einer Stelle (Vorbereitung Mehrsprachigkeit) ---------- */
 const PRIO = {A:{n:"Wichtig & dringend",k:"sofort"},B:{n:"Wichtig",k:"planen"},C:{n:"Dringend",k:"kurz halten"},D:{n:"Weder noch",k:"später"}};
@@ -256,7 +256,7 @@ function renderAll(){
   $("hello").textContent="Hallo "+(me.name||"");
   $("who").textContent=partner?"mit "+(partner.name||partner.email):"noch ohne Partner";
   renderList();renderArc();renderPar();renderSet();
-  nextPopup();
+  showInfos();nextPopup();
 }
 function renderPrio(){
   $("n-prio").innerHTML=Object.keys(PRIO).map(k=>'<button type="button" data-p="'+k+'" style="--pc:var(--'+k+')" class="'+(newPrio===k?"on":"")+'"><b><span class="dot" style="background:var(--'+k+')"></span> '+k+'</b>'+PRIO[k].n+'</button>').join("");
@@ -289,7 +289,7 @@ function row(t){
 function renderArc(){
   const q=$("q").value.trim().toLowerCase();
   const arc=tasks.filter(t=>t.erledigt_am&&(!q||t.titel.toLowerCase().includes(q))).sort((a,b)=>b.erledigt_am.localeCompare(a.erledigt_am));
-  $("alist").innerHTML=arc.length?arc.map(t=>'<li class="item" data-id="'+esc(t.id)+'" style="--pc:var(--'+t.prioritaet+');grid-template-columns:1fr;padding:12px"><div><b>'+esc(t.titel)+'</b></div><div class="meta">Erledigt am '+new Date(t.erledigt_am).toLocaleDateString("de-DE")+' von '+(t.erledigt_beide?"beiden":esc(pname(t.erledigt_von)))+(t.tatsaechliche_dauer_min?' · '+t.tatsaechliche_dauer_min+' Min.':'')+'</div><div class="row"><button class="chip on" data-a="again">Wieder in die Liste</button></div></li>').join(""):'<li class="empty">Noch nichts erledigt.</li>';
+  $("alist").innerHTML=arc.length?arc.map(t=>'<li class="item" data-id="'+esc(t.id)+'" style="--pc:var(--'+t.prioritaet+');grid-template-columns:1fr;padding:12px"><div><b>'+esc(t.titel)+'</b></div><div class="meta">Erledigt am '+new Date(t.erledigt_am).toLocaleDateString("de-DE")+' von '+(t.erledigt_beide?"beiden":esc(pname(t.erledigt_von)))+(t.tatsaechliche_dauer_min?' · '+t.tatsaechliche_dauer_min+' Min.':'')+(t.beide_gedacht?' · beide haben daran gedacht':'')+'</div><div class="row"><button class="chip on" data-a="again">Wieder in die Liste</button></div></li>').join(""):'<li class="empty">Noch nichts erledigt.</li>';
 }
 function renderPar(){
   let h="";
@@ -371,14 +371,45 @@ function nextPopup(){
   openDlg('<span class="mute">Neue Aufgabe von '+esc(pname(t.eingetragen_von))+'</span><div class="big">'+esc(t.titel)+'</div>'+
    '<div class="meta"><span class="tag" style="border-color:var(--'+t.prioritaet+')">'+t.prioritaet+' · '+esc(PRIO[t.prioritaet].n)+'</span>'+(t.faellig_datum?'<span>'+esc(fmtDue(t))+'</span>':'')+'</div>'+
    notesHtml(t)+'<textarea id="pop-note" rows="2" maxlength="1000" placeholder="Notiz (freiwillig), z. B. eine Idee dazu" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-size:16px;color:inherit"></textarea>'+
-   '<button class="btn" data-ans="ich">Erledige ich</button><button class="btn ghost" data-ans="du">Bitte erledige DU das</button>');
+   '<button class="btn" data-ans="ich">Erledige ich</button><button class="btn ghost" data-ans="du">Bitte erledige DU das</button><button class="btn ghost" data-ans="erledigt">Habe ich schon erledigt</button>');
   $("dlg").onclick=async e=>{const b=e.target.closest("[data-ans]");if(!b)return;
     const ans=b.dataset.ans;
+    if(ans==="erledigt")return popDone(t,$("pop-note").value.trim());
     const r=await sb.from("tasks").update({antwort:ans,zustaendig:ans==="ich"?user.id:t.eingetragen_von,zugewiesen_am:new Date().toISOString()}).eq("id",t.id);
     if(r.error)return fail(r.error);
     const txt=$("pop-note").value.trim();
     if(txt){const rn=await sb.from("task_notes").insert({task_id:t.id,text:txt});if(rn.error)fail(rn.error);else notes.push({task_id:t.id,verfasser:user.id,text:txt,erstellt_am:new Date().toISOString()})}
     t.antwort=ans;t.zustaendig=ans==="ich"?user.id:t.eingetragen_von;popupOpen=false;closeDlg();renderList();nextPopup();};
+}
+
+// Pop-up: "Habe ich schon erledigt" – noch kurz die Dauer erfragen
+function popDone(t,noteTxt){
+  let dur=t.geschaetzte_dauer_min||null;
+  const draw=()=>openDlg('<h3>Schon erledigt</h3><div class="big" style="font-size:17px">'+esc(t.titel)+'</div>'+
+   '<span class="mute">Wie lange hat es gedauert? (Minuten)</span><div class="row">'+[5,15,30,60,120].map(m=>'<button class="chip'+(dur===m?" on":"")+'" data-d="'+m+'">'+m+'</button>').join("")+'</div>'+
+   '<input id="pd-min" type="number" inputmode="numeric" min="1" placeholder="oder eigene Zahl" value="'+(dur||"")+'">'+
+   '<button class="btn" data-ok="1">Ins Archiv</button>');
+  draw();
+  $("dlg").onclick=async e=>{
+    const d=e.target.closest("[data-d]");if(d){dur=+d.dataset.d;draw();return}
+    if(!e.target.closest("[data-ok]"))return;
+    const m=parseInt($("pd-min").value,10);
+    const r=await sb.from("tasks").update({antwort:"erledigt",tatsaechliche_dauer_min:m>0?m:null}).eq("id",t.id);
+    if(r.error)return fail(r.error);
+    if(noteTxt){const rn=await sb.from("task_notes").insert({task_id:t.id,text:noteTxt});if(rn.error)fail(rn.error)}
+    t.antwort="erledigt";t.erledigt_am=new Date().toISOString();popupOpen=false;closeDlg();
+    toast((partner&&partner.name||"Dein Partner")+" bekommt die Info: Ist erledigt.");refresh();
+  };
+}
+
+// Info an die eintragende Person: "Ist erledigt"
+async function showInfos(){
+  const neu=tasks.filter(t=>t.eingetragen_von===user.id&&t.antwort==="erledigt"&&!t.info_gesehen);
+  if(!neu.length)return;
+  toast((partner&&partner.name||"Dein Partner")+": "+neu.map(t=>"„"+t.titel+"“").join(", ")+(neu.length>1?" sind":" ist")+" erledigt.");
+  clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").hidden=true,8000);
+  neu.forEach(t=>t.info_gesehen=true);
+  const r=await sb.from("tasks").update({info_gesehen:true}).in("id",neu.map(t=>t.id));if(r.error)fail(r.error);
 }
 
 // Notizen anzeigen und ergänzen
