@@ -72,6 +72,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 </style>
 <div class="head"><h1 id="hello">Overload</h1><span class="mute" id="who"></span></div>
+<button class="btn ghost" id="install" hidden style="width:100%;margin-bottom:12px">App installieren</button>
 
 <!-- Aufgaben -->
 <div class="tab-v" id="t-list">
@@ -128,7 +129,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 <button class="btn">Speichern</button>
 </form>
 <p style="margin-top:16px"><button class="btn ghost" id="logout">Abmelden</button></p>
-<p class="mute">Overload · Version 0.1</p>
+<p class="mute">Overload · Version 0.2</p>
 </div>
 </div>
 <nav class="nav" role="tablist">
@@ -156,7 +157,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 /* ---------- Einstellungen der Verbindung (öffentlich, siehe Theorieblock) ---------- */
 const SB_URL = "https://gdzolhegggkbjdcxsnda.supabase.co";
 const SB_KEY = "sb_publishable_MKaRf_5dqjH1LKnUgV94-w_K2nht5kF";
-const VERSION = "0.1";
+const VERSION = "0.2";
 
 /* ---------- Alle Texte an einer Stelle (Vorbereitung Mehrsprachigkeit) ---------- */
 const PRIO = {A:{n:"Wichtig & dringend",k:"sofort"},B:{n:"Wichtig",k:"planen"},C:{n:"Dringend",k:"kurz halten"},D:{n:"Weder noch",k:"später"}};
@@ -173,7 +174,7 @@ function fail(e){console.error(e);toast("Fehler: "+(e&&e.message||e))}
 if(!window.supabase){document.body.innerHTML='<p class="wrap">Die App konnte nicht geladen werden. Bitte Internetverbindung prüfen und neu laden.</p>';return}
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 
-let user=null, me=null, partner=null, couple=null, tasks=[], reqs=[], newPrio="", popupOpen=false;
+let user=null, me=null, partner=null, couple=null, tasks=[], reqs=[], notes=[], newPrio="", popupOpen=false;
 
 /* ---------- Ansichten ---------- */
 function show(v){for(const id of ["v-auth","v-onb","v-main"])$(id).hidden=id!==v}
@@ -218,16 +219,17 @@ $("onbf").onsubmit=async e=>{
 
 /* ---------- Daten laden ---------- */
 async function loadAll(){
-  const [p,c,t,r]=await Promise.all([
+  const [p,c,t,r,n]=await Promise.all([
     sb.from("profiles").select("*"),
     sb.from("couples").select("*").maybeSingle(),
     sb.from("tasks").select("*"),
-    sb.from("partner_requests").select("*").eq("status","offen")
+    sb.from("partner_requests").select("*").eq("status","offen"),
+    sb.from("task_notes").select("*").order("erstellt_am")
   ]);
-  for(const x of [p,c,t,r]) if(x.error) return fail(x.error);
+  for(const x of [p,c,t,r,n]) if(x.error) return fail(x.error);
   me=p.data.find(x=>x.id===user.id)||null;
   partner=p.data.find(x=>x.id!==user.id)||null;
-  couple=c.data; tasks=t.data; reqs=r.data;
+  couple=c.data; tasks=t.data; reqs=r.data; notes=n.data;
 }
 async function refresh(){if(!user||!me||!me.name)return;await loadAll();renderAll()}
 setInterval(refresh,60000);
@@ -246,7 +248,8 @@ function calLink(t){
   else{const[y,m,d]=t.faellig_datum.split("-"),n=new Date(+y,+m-1,+d+1);dates=c+"/"+n.getFullYear()+pad(n.getMonth()+1)+pad(n.getDate())}
   return"https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(t.titel)+"&dates="+dates+"&ctz=Europe/Berlin";
 }
-const isPopup=t=>t.eingetragen_von!==user.id&&!t.antwort&&!t.privat&&!t.erledigt_am;
+const isPopup=t=>t.eingetragen_von!==user.id&&!t.antwort&&!t.privat&&!t.erledigt_am&&!t.beide_gedacht;
+const notesOf=id=>notes.filter(x=>x.task_id===id);
 
 /* ---------- Darstellung ---------- */
 function renderAll(){
@@ -267,15 +270,19 @@ function row(t){
   let zu;
   if(t.privat)zu='<span class="tag">privat</span>';
   else if(t.zustaendig)zu='<span class="tag">'+esc(pname(t.zustaendig))+'</span>';
+  else if(t.beide_gedacht)zu='<button class="chip" data-a="take">Übernehme ich</button>';
   else if(partner&&t.eingetragen_von===user.id)zu='<span class="tag wait">wartet auf '+esc(partner.name||"Partner")+'</span>';
   else zu="";
+  if(t.beide_gedacht)zu='<span class="tag" style="border-color:var(--acc)">Ihr habt beide daran gedacht</span>'+zu;
+  const nn=notesOf(t.id).length;
   return'<li class="item" data-id="'+esc(t.id)+'" style="--pc:var(--'+t.prioritaet+')">'+
    '<button class="chk" data-a="done" aria-label="Erledigt"><span></span></button>'+
-   '<div class="ttl">'+esc(t.titel)+'</div>'+
+   '<div class="ttl" data-a="notes" style="cursor:pointer">'+esc(t.titel)+'</div>'+
    '<div class="meta"><span class="tag" style="border-color:var(--'+t.prioritaet+')">'+t.prioritaet+' · '+esc(PRIO[t.prioritaet].n)+'</span>'+zu+
    (t.faellig_datum?'<span class="'+(late?"late":"")+'">'+esc(fmtDue(t))+'</span>':"")+
    (t.geschaetzte_dauer_min?'<span>~'+t.geschaetzte_dauer_min+' Min.</span>':"")+
    (t.faellig_datum?'<a class="ico" href="'+esc(calLink(t))+'" target="_blank" rel="noopener" aria-label="In Google Kalender eintragen">'+CAL+'</a>':"")+
+   '<button class="chip" data-a="notes" style="min-height:32px">'+(nn?"Notizen ("+nn+")":"+ Notiz")+'</button>'+
    (t.eingetragen_von===user.id?'<button class="ico" data-a="del" aria-label="Löschen">'+DEL+'</button>':"")+
    '</div></li>';
 }
@@ -319,9 +326,10 @@ $("newf").onsubmit=async e=>{
     faellig_datum:m==="keins"?null:($("n-date").value||null),faellig_zeit:m==="zeit"?($("n-time").value||null):null,
     geschaetzte_dauer_min:dur>0?dur:null};
   if(!row.titel)return;
-  const r=await sb.from("tasks").insert(row);if(r.error)return fail(r.error);
+  const r=await sb.from("tasks").insert(row).select("id");if(r.error)return fail(r.error);
   $("newf").reset();newPrio="";renderPrio();$("n-date").hidden=$("n-time").hidden=true;
-  toast(row.privat||!partner?"Eingetragen":"Eingetragen. Dein Partner sieht die Aufgabe zu einem zufälligen Zeitpunkt.");
+  if(!r.data||!r.data.length)toast("Ihr habt beide daran gedacht! "+(partner?partner.name||"Dein Partner":"Dein Partner")+" hatte das auch schon eingetragen.");
+  else toast(row.privat||!partner?"Eingetragen":"Eingetragen. Dein Partner sieht die Aufgabe zu einem zufälligen Zeitpunkt.");
   refresh();
 };
 
@@ -330,6 +338,8 @@ const byId=id=>tasks.find(t=>t.id===id);
 $("list").onclick=async e=>{
   const b=e.target.closest("[data-a]");if(!b)return;const t=byId(b.closest("[data-id]").dataset.id);if(!t)return;
   if(b.dataset.a==="done")doneDialog(t);
+  if(b.dataset.a==="notes")notesDialog(t);
+  if(b.dataset.a==="take"){const r=await sb.from("tasks").update({zustaendig:user.id,zugewiesen_am:new Date().toISOString()}).eq("id",t.id);if(r.error)return fail(r.error);refresh()}
   if(b.dataset.a==="del"){if(!confirm("Aufgabe „"+t.titel+"“ löschen?"))return;const r=await sb.from("tasks").delete().eq("id",t.id);if(r.error)return fail(r.error);refresh()}
 };
 $("alist").onclick=async e=>{
@@ -360,12 +370,29 @@ function nextPopup(){
   if(popupOpen)return;const t=tasks.find(isPopup);if(!t)return;popupOpen=true;
   openDlg('<span class="mute">Neue Aufgabe von '+esc(pname(t.eingetragen_von))+'</span><div class="big">'+esc(t.titel)+'</div>'+
    '<div class="meta"><span class="tag" style="border-color:var(--'+t.prioritaet+')">'+t.prioritaet+' · '+esc(PRIO[t.prioritaet].n)+'</span>'+(t.faellig_datum?'<span>'+esc(fmtDue(t))+'</span>':'')+'</div>'+
+   notesHtml(t)+'<textarea id="pop-note" rows="2" maxlength="1000" placeholder="Notiz (freiwillig), z. B. eine Idee dazu" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-size:16px;color:inherit"></textarea>'+
    '<button class="btn" data-ans="ich">Erledige ich</button><button class="btn ghost" data-ans="du">Bitte erledige DU das</button>');
   $("dlg").onclick=async e=>{const b=e.target.closest("[data-ans]");if(!b)return;
     const ans=b.dataset.ans;
     const r=await sb.from("tasks").update({antwort:ans,zustaendig:ans==="ich"?user.id:t.eingetragen_von,zugewiesen_am:new Date().toISOString()}).eq("id",t.id);
     if(r.error)return fail(r.error);
+    const txt=$("pop-note").value.trim();
+    if(txt){const rn=await sb.from("task_notes").insert({task_id:t.id,text:txt});if(rn.error)fail(rn.error);else notes.push({task_id:t.id,verfasser:user.id,text:txt,erstellt_am:new Date().toISOString()})}
     t.antwort=ans;t.zustaendig=ans==="ich"?user.id:t.eingetragen_von;popupOpen=false;closeDlg();renderList();nextPopup();};
+}
+
+// Notizen anzeigen und ergänzen
+function notesHtml(t){const ns=notesOf(t.id);return ns.length?'<div class="stack" style="gap:6px">'+ns.map(n=>'<div class="card" style="padding:10px 12px"><div style="overflow-wrap:anywhere">'+esc(n.text)+'</div><div class="mute" style="font-size:12px">'+esc(pname(n.verfasser))+' · '+new Date(n.erstellt_am).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+'</div></div>').join("")+'</div>':""}
+function notesDialog(t){
+  openDlg('<h3>Notizen</h3><div class="big" style="font-size:17px">'+esc(t.titel)+'</div>'+(notesHtml(t)||'<p class="mute">Noch keine Notizen.</p>')+
+   '<textarea id="nd-text" rows="3" maxlength="1000" placeholder="Neue Notiz …" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-size:16px;color:inherit"></textarea>'+
+   '<button class="btn" data-ok="1">Notiz speichern</button><button class="btn ghost" data-x="1">Schließen</button>');
+  $("dlg").onclick=async e=>{
+    if(e.target.closest("[data-x]"))return closeDlg();
+    if(e.target.closest("[data-ok]")){const txt=$("nd-text").value.trim();if(!txt)return;
+      const r=await sb.from("task_notes").insert({task_id:t.id,text:txt});if(r.error)return fail(r.error);
+      notes.push({task_id:t.id,verfasser:user.id,text:txt,erstellt_am:new Date().toISOString()});notesDialog(t);renderList();}
+  };
 }
 
 // Erledigen: wer und wie lange?
@@ -394,6 +421,10 @@ function doneDialog(t){
   };
 }
 
+let installEvt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;$("install").hidden=false});
+window.addEventListener("appinstalled",()=>{$("install").hidden=true;toast("Overload ist installiert.")});
+$("install").onclick=async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice;installEvt=null;$("install").hidden=true};
 renderPrio();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
