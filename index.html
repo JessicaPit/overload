@@ -66,7 +66,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 <style>
 .tab-v[hidden]{display:none}
 .nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
-.nav button{flex:1;max-width:160px;min-height:58px;border:0;background:none;font-size:13px;color:var(--mute);cursor:pointer;font-weight:500}
+.nav button{flex:1;max-width:160px;min-height:58px;border:0;background:none;font-size:12.5px;padding:0 2px;color:var(--mute);cursor:pointer;font-weight:500}
 .nav button[aria-selected=true]{color:var(--ink)}
 .nav button[aria-selected=true]::before{content:"";display:block;width:24px;height:3px;border-radius:2px;background:var(--acc);margin:0 auto 6px}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
@@ -109,6 +109,18 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 <ul class="list" id="list"></ul>
 </div>
 
+<!-- Woche -->
+<div class="tab-v" id="t-woche" hidden>
+<style>
+.wk{width:100%;border-collapse:collapse;font-size:15px}
+.wk th,.wk td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.wk th:first-child,.wk td:first-child{text-align:left;white-space:normal}
+.wk thead th{font-weight:600;font-size:13px;color:var(--mute)}
+.wk small{color:var(--mute);font-size:12px}
+</style>
+<div id="woche" class="stack"><p class="mute">Wird geladen …</p></div>
+</div>
+
 <!-- Archiv -->
 <div class="tab-v" id="t-arc" hidden>
 <input id="q" placeholder="Archiv durchsuchen …" aria-label="Archiv durchsuchen">
@@ -129,14 +141,15 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 <button class="btn">Speichern</button>
 </form>
 <p style="margin-top:16px"><button class="btn ghost" id="logout">Abmelden</button></p>
-<p class="mute">Overload · Version 0.3</p>
+<p class="mute">Overload · Version 0.4</p>
 </div>
 </div>
 <nav class="nav" role="tablist">
 <button role="tab" data-t="t-list" aria-selected="true">Aufgaben</button>
+<button role="tab" data-t="t-woche" aria-selected="false">Woche</button>
 <button role="tab" data-t="t-arc" aria-selected="false">Archiv</button>
 <button role="tab" data-t="t-par" aria-selected="false">Partner</button>
-<button role="tab" data-t="t-set" aria-selected="false">Einstellungen</button>
+<button role="tab" data-t="t-set" aria-selected="false">Optionen</button>
 </nav>
 </main>
 
@@ -157,7 +170,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 /* ---------- Einstellungen der Verbindung (öffentlich, siehe Theorieblock) ---------- */
 const SB_URL = "https://gdzolhegggkbjdcxsnda.supabase.co";
 const SB_KEY = "sb_publishable_MKaRf_5dqjH1LKnUgV94-w_K2nht5kF";
-const VERSION = "0.3";
+const VERSION = "0.4";
 
 /* ---------- Alle Texte an einer Stelle (Vorbereitung Mehrsprachigkeit) ---------- */
 const PRIO = {A:{n:"Wichtig & dringend",k:"sofort"},B:{n:"Wichtig",k:"planen"},C:{n:"Dringend",k:"kurz halten"},D:{n:"Weder noch",k:"später"}};
@@ -181,6 +194,7 @@ function show(v){for(const id of ["v-auth","v-onb","v-main"])$(id).hidden=id!==v
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".nav button").forEach(x=>x.setAttribute("aria-selected",x===b));
   document.querySelectorAll(".tab-v").forEach(t=>t.hidden=t.id!==b.dataset.t);
+  if(b.dataset.t==="t-woche")loadWoche();
 });
 
 /* ---------- Anmeldung ---------- */
@@ -256,7 +270,8 @@ function renderAll(){
   $("hello").textContent="Hallo "+(me.name||"");
   $("who").textContent=partner?"mit "+(partner.name||partner.email):"noch ohne Partner";
   renderList();renderArc();renderPar();renderSet();
-  showInfos();nextPopup();
+  showInfos();showDateInfos();nextPopup();
+  if(!$("t-woche").hidden)loadWoche();
 }
 function renderPrio(){
   $("n-prio").innerHTML=Object.keys(PRIO).map(k=>'<button type="button" data-p="'+k+'" style="--pc:var(--'+k+')" class="'+(newPrio===k?"on":"")+'"><b><span class="dot" style="background:var(--'+k+')"></span> '+k+'</b>'+PRIO[k].n+'</button>').join("");
@@ -279,7 +294,7 @@ function row(t){
    '<button class="chk" data-a="done" aria-label="Erledigt"><span></span></button>'+
    '<div class="ttl" data-a="notes" style="cursor:pointer">'+esc(t.titel)+'</div>'+
    '<div class="meta"><span class="tag" style="border-color:var(--'+t.prioritaet+')">'+t.prioritaet+' · '+esc(PRIO[t.prioritaet].n)+'</span>'+zu+
-   (t.faellig_datum?'<span class="'+(late?"late":"")+'">'+esc(fmtDue(t))+'</span>':"")+
+   (t.privat||t.eingetragen_von===user.id||t.zustaendig||t.beide_gedacht?'<button class="chip '+(late?"late":"")+'" data-a="date" style="min-height:32px">'+(t.faellig_datum?esc(fmtDue(t)):"+ Datum")+'</button>':"")+
    (t.geschaetzte_dauer_min?'<span>~'+t.geschaetzte_dauer_min+' Min.</span>':"")+
    (t.faellig_datum?'<a class="ico" href="'+esc(calLink(t))+'" target="_blank" rel="noopener" aria-label="In Google Kalender eintragen">'+CAL+'</a>':"")+
    '<button class="chip" data-a="notes" style="min-height:32px">'+(nn?"Notizen ("+nn+")":"+ Notiz")+'</button>'+
@@ -289,7 +304,7 @@ function row(t){
 function renderArc(){
   const q=$("q").value.trim().toLowerCase();
   const arc=tasks.filter(t=>t.erledigt_am&&(!q||t.titel.toLowerCase().includes(q))).sort((a,b)=>b.erledigt_am.localeCompare(a.erledigt_am));
-  $("alist").innerHTML=arc.length?arc.map(t=>'<li class="item" data-id="'+esc(t.id)+'" style="--pc:var(--'+t.prioritaet+');grid-template-columns:1fr;padding:12px"><div><b>'+esc(t.titel)+'</b></div><div class="meta">Erledigt am '+new Date(t.erledigt_am).toLocaleDateString("de-DE")+' von '+(t.erledigt_beide?"beiden":esc(pname(t.erledigt_von)))+(t.tatsaechliche_dauer_min?' · '+t.tatsaechliche_dauer_min+' Min.':'')+(t.beide_gedacht?' · beide haben daran gedacht':'')+'</div><div class="row"><button class="chip on" data-a="again">Wieder in die Liste</button></div></li>').join(""):'<li class="empty">Noch nichts erledigt.</li>';
+  $("alist").innerHTML=arc.length?arc.map(t=>'<li class="item" data-id="'+esc(t.id)+'" style="--pc:var(--'+t.prioritaet+');grid-template-columns:1fr;padding:12px"><div><b>'+esc(t.titel)+'</b></div><div class="meta">Erledigt am '+new Date(t.erledigt_am).toLocaleDateString("de-DE")+' von '+(t.erledigt_beide?"beiden":esc(pname(t.erledigt_von)))+(t.tatsaechliche_dauer_min?' · '+t.tatsaechliche_dauer_min+' Min.':'')+(t.beide_gedacht?' · beide haben daran gedacht':'')+'</div>'+notesHtml(t)+'<div class="row"><button class="chip on" data-a="again">Wieder in die Liste</button></div></li>').join(""):'<li class="empty">Noch nichts erledigt.</li>';
 }
 function renderPar(){
   let h="";
@@ -298,13 +313,26 @@ function renderPar(){
   }else{
     const inc=reqs.filter(r=>r.von!==user.id), out=reqs.filter(r=>r.von===user.id);
     h+=inc.map(r=>'<div class="card stack"><b>Partner-Anfrage</b><span class="mute">Eine Person möchte sich mit dir verknüpfen. Deine bisherigen Aufgaben ziehen dabei mit um.</span><div class="row"><button class="btn" data-acc="'+esc(r.id)+'">Annehmen</button><button class="btn ghost" data-dec="'+esc(r.id)+'">Ablehnen</button></div></div>').join("");
-    h+='<form class="card stack" id="reqf"><b>Wer ist dein Partner?</b><span class="mute">Gib die E-Mail-Adresse ein, mit der sich dein Partner bei Overload registriert hat. Dein Partner muss die Verknüpfung bestätigen.</span><input id="r-mail" type="email" required placeholder="E-Mail des Partners"><button class="btn">Anfrage senden</button></form>';
-    h+=out.map(r=>'<p class="mute">Anfrage an '+esc(r.an_email)+' gesendet, wartet auf Bestätigung.</p>').join("");
+    h+='<form class="card stack" id="reqf"><b>Wer ist dein Partner?</b><span class="mute">Dein Partner muss bei Overload registriert sein und die Verknüpfung bestätigen. Prüfe bitte auch die Schreibweise der E-Mail-Adresse.</span><input id="r-mail" type="email" required placeholder="E-Mail des Partners"><button class="btn">Anfrage senden</button><div id="r-msg" class="stack" style="gap:8px"></div></form>';
+    h+=out.map(r=>'<p class="mute">Anfrage an '+esc(r.an_email)+' gespeichert, wartet auf Bestätigung.</p>').join("");
   }
   $("par").innerHTML=h;
-  const f=$("reqf");if(f)f.onsubmit=async e=>{e.preventDefault();const an_email=$("r-mail").value.trim().toLowerCase();
-    if(an_email===(me.email||"").toLowerCase())return toast("Das ist deine eigene Adresse.");
-    const r=await sb.from("partner_requests").insert({an_email});if(r.error)return fail(r.error);toast("Anfrage gesendet");refresh()};
+  const f=$("reqf");if(f)f.onsubmit=async e=>{e.preventDefault();const mail=$("r-mail").value.trim().toLowerCase();
+    const r=await sb.rpc("anfrage_senden",{p_email:mail});if(r.error)return fail(r.error);
+    const msg={gesendet:"Anfrage gesendet.",nicht_moeglich:"Verknüpfung mit dieser Person ist nicht möglich.",eigene:"Das ist deine eigene Adresse.",
+      schon_verknuepft:"Du bist bereits mit jemandem verknüpft.",limit:"Du hast heute schon 5 Anfragen gestellt. Bitte versuche es morgen wieder.",
+      nicht_registriert:"Diese Person ist noch nicht bei Overload registriert. Deine Anfrage ist gespeichert und erscheint automatisch, sobald sie sich mit dieser Adresse registriert."}[r.data]||r.data;
+    const box=$("r-msg");box.innerHTML='<span>'+esc(msg)+'</span>';
+    if(r.data==="nicht_registriert"){
+      const text="Ich möchte Overload mit dir nutzen, damit wir unsere Aufgaben besser teilen. Registriere dich bitte mit dieser E-Mail-Adresse: "+mail+". Hier geht es zur App: https://jessicapit.github.io/overload/";
+      box.insertAdjacentHTML("beforeend",'<button type="button" class="btn" id="r-share">Einladung teilen</button>');
+      $("r-share").onclick=async()=>{
+        if(navigator.share){try{await navigator.share({text})}catch(_){}}
+        else{try{await navigator.clipboard.writeText(text);toast("Einladungstext kopiert. Füge ihn in WhatsApp oder eine E-Mail ein.")}catch(_){box.insertAdjacentHTML("beforeend",'<textarea rows="4" style="width:100%">'+esc(text)+'</textarea>')}}
+      };
+    }
+    if(r.data==="gesendet"||r.data==="nicht_registriert")setTimeout(refresh,1500);
+  };
 }
 function renderSet(){
   $("s-name").value=me.name||"";
@@ -339,13 +367,15 @@ $("list").onclick=async e=>{
   const b=e.target.closest("[data-a]");if(!b)return;const t=byId(b.closest("[data-id]").dataset.id);if(!t)return;
   if(b.dataset.a==="done")doneDialog(t);
   if(b.dataset.a==="notes")notesDialog(t);
+  if(b.dataset.a==="date")dateDialog(t);
   if(b.dataset.a==="take"){const r=await sb.from("tasks").update({zustaendig:user.id,zugewiesen_am:new Date().toISOString()}).eq("id",t.id);if(r.error)return fail(r.error);refresh()}
   if(b.dataset.a==="del"){if(!confirm("Aufgabe „"+t.titel+"“ löschen?"))return;const r=await sb.from("tasks").delete().eq("id",t.id);if(r.error)return fail(r.error);refresh()}
 };
 $("alist").onclick=async e=>{
   const b=e.target.closest("[data-a=again]");if(!b)return;const t=byId(b.closest("[data-id]").dataset.id);if(!t)return;
-  const r=await sb.from("tasks").insert({titel:t.titel,prioritaet:t.prioritaet,privat:t.privat,geschaetzte_dauer_min:t.geschaetzte_dauer_min});
-  if(r.error)return fail(r.error);toast("Wieder in der Liste");refresh();
+  const r=await sb.rpc("reaktivieren",{p_task:t.id});
+  if(r.error)return fail(r.error);
+  toast(r.data?(notesOf(t.id).length?"Wieder in der Liste, Notizen übernommen":"Wieder in der Liste"):"Ihr habt beide daran gedacht! Dein Partner hatte das schon eingetragen.");refresh();
 };
 $("q").oninput=renderArc;
 $("par").onclick=async e=>{
@@ -410,6 +440,61 @@ async function showInfos(){
   clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").hidden=true,8000);
   neu.forEach(t=>t.info_gesehen=true);
   const r=await sb.from("tasks").update({info_gesehen:true}).in("id",neu.map(t=>t.id));if(r.error)fail(r.error);
+}
+
+// Datum ändern
+function dateDialog(t){
+  const m0=t.faellig_datum?(t.faellig_zeit?"zeit":"datum"):"keins";
+  openDlg('<h3>Datum ändern</h3><div class="big" style="font-size:17px">'+esc(t.titel)+'</div>'+
+   '<select id="dd-mode"><option value="keins">Kein Datum</option><option value="datum">Datum</option><option value="zeit">Datum + Uhrzeit</option></select>'+
+   '<input id="dd-date" type="date" value="'+esc(t.faellig_datum||today())+'"><input id="dd-time" type="time" value="'+esc((t.faellig_zeit||"09:00").slice(0,5))+'">'+
+   (partner&&!t.privat?'<p class="mute">'+esc(partner.name||"Dein Partner")+' bekommt eine Info über die Änderung.</p>':'')+
+   '<button class="btn" data-ok="1">Speichern</button><button class="btn ghost" data-x="1">Abbrechen</button>');
+  const sync=()=>{const m=$("dd-mode").value;$("dd-date").hidden=m==="keins";$("dd-time").hidden=m!=="zeit"};
+  $("dd-mode").value=m0;sync();$("dd-mode").onchange=sync;
+  $("dlg").onclick=async e=>{
+    if(e.target.closest("[data-x]"))return closeDlg();
+    if(!e.target.closest("[data-ok]"))return;
+    const m=$("dd-mode").value;
+    const upd={faellig_datum:m==="keins"?null:($("dd-date").value||null),faellig_zeit:m==="zeit"?($("dd-time").value||null):null};
+    const r=await sb.from("tasks").update(upd).eq("id",t.id);if(r.error)return fail(r.error);
+    closeDlg();toast("Datum geändert");refresh();
+  };
+}
+async function showDateInfos(){
+  const neu=tasks.filter(t=>t.datum_geaendert_von&&t.datum_geaendert_von!==user.id&&!t.datum_info_gesehen);
+  if(!neu.length)return;
+  setTimeout(()=>{toast((partner&&partner.name||"Dein Partner")+" hat das Datum geändert: "+neu.map(t=>"„"+t.titel+"“"+(t.faellig_datum?" → "+fmtDue(t):" → kein Datum")).join(", "));
+    clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").hidden=true,8000)},4000);
+  neu.forEach(t=>t.datum_info_gesehen=true);
+  const r=await sb.from("tasks").update({datum_info_gesehen:true}).in("id",neu.map(t=>t.id));if(r.error)fail(r.error);
+}
+
+// Wochenauswertung
+async function loadWoche(){
+  const r=await sb.rpc("auswertung",{p_wochen:4});if(r.error)return fail(r.error);
+  const rows=r.data||[];
+  const wochen=[...new Set(rows.map(x=>x.woche))].sort();
+  const cur=wochen[wochen.length-1];
+  const ppl=[user.id].concat(partner?[partner.id]:[]);
+  const get=(w,p)=>rows.find(x=>x.woche===w&&x.person===p)||{};
+  const beide=w=>(rows.find(x=>x.woche===w&&x.person===null)||{}).beide||0;
+  const nm=id=>id===user.id?(me.name||"Ich"):(partner.name||"Partner");
+  const kw=w=>{const d=new Date(w+"T12:00");const e=new Date(d.getTime()+6*864e5);return d.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})+"–"+e.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})};
+  const line=(label,key,w)=>{const v=ppl.map(p=>+get(w,p)[key]||0),sum=v.reduce((a,b)=>a+b,0);
+    return '<tr><td>'+label+'</td>'+v.map(x=>'<td><b>'+x+'</b>'+(ppl.length>1&&sum?' <small>('+Math.round(100*x/sum)+' %)</small>':'')+'</td>').join("")+'</tr>'};
+  const tot=ppl.reduce((a,p)=>a+(+get(cur,p).gedacht||0)+(+get(cur,p).uebernommen||0),0);
+  let h='<div class="card stack"><b>Diese Woche ('+kw(cur)+')</b><table class="wk"><thead><tr><th></th>'+ppl.map(p=>'<th>'+esc(nm(p))+'</th>').join("")+'</tr></thead><tbody>'+
+    line("Gedacht","gedacht",cur)+line("Übernommen","uebernommen",cur)+line("Erledigt","erledigt",cur)+line("Nachts eingetragen","nachts",cur)+
+    '</tbody></table>'+
+    '<div>Beide haben daran gedacht: <b>'+beide(cur)+'</b></div>'+
+    '<div class="mute">Zeit (Zusatzinfo): '+ppl.map(p=>{const g=get(cur,p);return esc(nm(p))+' '+(+g.minuten||0)+' Min. (bei '+(+g.mit_dauer||0)+' von '+(+g.erledigt||0)+' erledigten bekannt)'}).join(" · ")+'</div>'+
+    (ppl.length>1&&tot<10?'<div class="mute">Kleine Zahlen: Die Anteile sind nur bedingt aussagekräftig.</div>':'')+'</div>';
+  h+='<div class="card stack"><b>Verlauf der letzten 4 Wochen</b><table class="wk"><thead><tr><th>Woche</th><th>Gedacht</th><th>Übernommen</th><th>Erledigt</th><th>Beide</th></tr></thead><tbody>'+
+    wochen.slice().reverse().map(w=>'<tr><td>'+kw(w)+'</td>'+["gedacht","uebernommen","erledigt"].map(k=>'<td>'+ppl.map(p=>+get(w,p)[k]||0).join(" · ")+'</td>').join("")+'<td>'+beide(w)+'</td></tr>').join("")+
+    '</tbody></table>'+(ppl.length>1?'<div class="mute">Reihenfolge der Zahlen: '+ppl.map(p=>esc(nm(p))).join(" · ")+'</div>':'')+'</div>';
+  h+='<p class="mute">Gezählt werden nur gemeinsame Aufgaben, die schon für beide sichtbar sind. „Gedacht“ zählt für die Person, die eine Aufgabe zuerst eingetragen hat, auch wenn sie weitergegeben wurde.</p>';
+  $("woche").innerHTML=h;
 }
 
 // Notizen anzeigen und ergänzen
