@@ -1,6 +1,6 @@
-// Overload · Service Worker · Version 0.4.1
+// Overload · Service Worker · Version 0.5
 // Bei jeder neuen Version die Nummer in CACHE erhöhen.
-const CACHE = "overload-v0.4.1";
+const CACHE = "overload-v0.5";
 const FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

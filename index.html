@@ -12,7 +12,7 @@
 /* VOICE: ruhig, warm, schlicht. IDEA: ein gemeinsamer Notizblock für zwei.
    PICTURE: die Liste. COLOUR/TYPE: warmes Off-White, dunkle Tinte, Eisenhower-Farben; Inter.
    LAYOUT: eine Spalte, Handy zuerst, Reiter unten. */
-:root{color-scheme:light dark;--bg:light-dark(#faf9f5,#1f1e1c);--card:light-dark(#fff,#2a2926);--ink:light-dark(#2b2a27,#ece9e2);--mute:light-dark(#77736a,#a39f95);--line:light-dark(#e8e5dc,#3a3934);--acc:light-dark(#c4623f,#e08a68);--A:#c8553d;--B:#3f78b5;--C:#cf9a2e;--D:#8f8b82}
+:root{color-scheme:light dark;--bg:light-dark(#faf9f5,#1f1e1c);--card:light-dark(#fff,#2a2926);--ink:light-dark(#2b2a27,#ece9e2);--mute:light-dark(#77736a,#a39f95);--line:light-dark(#e8e5dc,#3a3934);--acc:light-dark(#c4623f,#e08a68);--A:#c8553d;--B:#3f78b5;--C:#cf9a2e;--D:#8f8b82;--p1:light-dark(#2f8f83,#4fb3a6);--p2:light-dark(#8a5cb8,#b08ad6)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
@@ -118,6 +118,14 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 .wk th:first-child,.wk td:first-child{text-align:left;white-space:normal}
 .wk thead th{font-weight:600;font-size:13px;color:var(--mute)}
 .wk small{color:var(--mute);font-size:12px}
+.sb-row{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:8px;font-size:14px}
+.sb{position:relative;display:flex;height:28px;border-radius:8px;overflow:hidden;background:var(--line)}
+.sb>div{display:flex;align-items:center;color:#fff;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden}
+.sb .l{background:var(--p1);justify-content:flex-start;padding-left:8px}
+.sb .r{background:var(--p2);justify-content:flex-end;padding-right:8px}
+.sb .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55}
+.sb .leer{flex:1;justify-content:center;color:var(--mute);font-weight:400}
+.leg{display:flex;gap:14px;font-size:13px;color:var(--mute)}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 </style>
 <div id="woche" class="stack"><p class="mute">Wird geladen …</p></div>
 </div>
@@ -141,7 +149,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 <button class="btn">Speichern</button>
 </form>
 <p style="margin-top:16px"><button class="btn ghost" id="logout">Abmelden</button></p>
-<p class="mute">Overload · Version 0.4.1</p>
+<p class="mute">Overload · Version 0.5</p>
 </div>
 </div>
 <nav class="nav" role="tablist">
@@ -169,7 +177,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 /* ---------- Einstellungen der Verbindung (öffentlich, siehe Theorieblock) ---------- */
 const SB_URL = "https://gdzolhegggkbjdcxsnda.supabase.co";
 const SB_KEY = "sb_publishable_MKaRf_5dqjH1LKnUgV94-w_K2nht5kF";
-const VERSION = "0.4.1";
+const VERSION = "0.5";
 
 /* ---------- Alle Texte an einer Stelle (Vorbereitung Mehrsprachigkeit) ---------- */
 const PRIO = {A:{n:"Wichtig & dringend",k:"sofort"},B:{n:"Wichtig",k:"planen"},C:{n:"Dringend",k:"kurz halten"},D:{n:"Weder noch",k:"später"}};
@@ -486,7 +494,28 @@ async function loadWoche(){
   const line=(label,key,w)=>{const v=ppl.map(p=>+get(w,p)[key]||0),sum=v.reduce((a,b)=>a+b,0);
     return '<tr><td>'+label+'</td>'+v.map(x=>'<td><b>'+x+'</b>'+(ppl.length>1&&sum?' <small>('+Math.round(100*x/sum)+' %)</small>':'')+'</td>').join("")+'</tr>'};
   const tot=ppl.reduce((a,p)=>a+(+get(cur,p).gedacht||0)+(+get(cur,p).uebernommen||0),0);
-  let h='<div class="card stack"><b>Diese Woche ('+kw(cur)+')</b><table class="wk"><thead><tr><th></th>'+ppl.map(p=>'<th>'+esc(nm(p))+'</th>').join("")+'</tr></thead><tbody>'+
+  let h='';
+  if(partner){
+    const bar=(label,key)=>{const a=+get(cur,user.id)[key]||0,b=+get(cur,partner.id)[key]||0,s=a+b;
+      return '<div class="sb-row"><span>'+label+'</span><div class="sb" role="img" aria-label="'+label+': '+esc(nm(user.id))+' '+a+', '+esc(nm(partner.id))+' '+b+'">'+
+        (s?'<div class="l" style="width:'+(100*a/s)+'%">'+(a||'')+'</div><div class="r" style="width:'+(100*b/s)+'%">'+(b||'')+'</div>':'<div class="leer">noch nichts</div>')+
+        '<span class="mid"></span></div></div>'};
+    const pts=wochen.map((w,i)=>{const a=+get(w,user.id).gedacht||0,b=+get(w,partner.id).gedacht||0;return{i,w,a,b,s:a+b,v:a+b?a/(a+b):null}});
+    const W=320,H=150,L=44,Rr=22,T=16,B=26,n=Math.max(pts.length-1,1);
+    const X=i=>L+(W-L-Rr)*(pts.length>1?i/n:.5),Y=v=>T+(H-T-B)*(1-v);
+    let path="",pen=false;pts.forEach(p=>{if(p.v===null){pen=false;return}path+=(pen?"L":"M")+X(p.i).toFixed(1)+" "+Y(p.v).toFixed(1)+" ";pen=true});
+    const svg='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Verlauf: Anteil von '+esc(nm(user.id))+' an Gedacht pro Woche" style="font-size:11px">'+
+      [0,.5,1].map(v=>'<line x1="'+L+'" x2="'+(W-Rr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="currentColor" opacity="'+(v===.5?.6:.15)+'"'+(v===.5?' stroke-dasharray="4 4"':'')+'/><text x="'+(L-6)+'" y="'+(Y(v)+4)+'" text-anchor="end" fill="currentColor" opacity=".6">'+(v*100)+' %</text>').join("")+
+      '<path d="'+path+'" fill="none" stroke="var(--p1)" stroke-width="2.5" stroke-linejoin="round"/>'+
+      pts.map(p=>(p.v===null?'':'<circle cx="'+X(p.i)+'" cy="'+Y(p.v)+'" r="4" fill="var(--p1)"/><text x="'+X(p.i)+'" y="'+(Y(p.v)-8)+'" text-anchor="middle" fill="currentColor">'+p.a+':'+p.b+'</text>')+
+        '<text x="'+X(p.i)+'" y="'+(H-8)+'" text-anchor="middle" fill="currentColor" opacity=".6">'+kw(p.w).split("–")[0]+'</text>').join("")+'</svg>';
+    h+='<div class="card stack"><b>Wer hat diese Woche mehr getragen?</b>'+
+      '<div class="leg"><span><i style="background:var(--p1)"></i>'+esc(nm(user.id))+'</span><span><i style="background:var(--p2)"></i>'+esc(nm(partner.id))+'</span><span>│ Mitte = 50 %</span></div>'+
+      bar("Gedacht","gedacht")+bar("Übernommen","uebernommen")+bar("Erledigt","erledigt")+'</div>';
+    h+='<div class="card stack"><b>Dein Anteil an „Gedacht“, letzte 4 Wochen</b>'+svg+
+      '<div class="mute">Die gestrichelte Linie ist 50 %. Über den Punkten steht, wie viele Aufgaben ihr jeweils eingetragen habt ('+esc(nm(user.id))+':'+esc(nm(partner.id))+'). Wochen ohne Aufgaben bleiben leer.</div></div>';
+  }
+  h+='<div class="card stack"><b>Diese Woche ('+kw(cur)+'): Zahlen</b><table class="wk"><thead><tr><th></th>'+ppl.map(p=>'<th>'+esc(nm(p))+'</th>').join("")+'</tr></thead><tbody>'+
     line("Gedacht","gedacht",cur)+line("Übernommen","uebernommen",cur)+line("Erledigt","erledigt",cur)+line("Nachts eingetragen","nachts",cur)+
     '</tbody></table>'+
     '<div>Beide haben daran gedacht: <b>'+beide(cur)+'</b></div>'+
