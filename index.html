@@ -4,21 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overload</title>
-<meta name="theme-color" content="#faf9f5">
+<meta name="theme-color" content="#F4F6FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121629" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
-/* VOICE: ruhig, warm, schlicht. IDEA: ein gemeinsamer Notizblock für zwei.
-   PICTURE: die Liste. COLOUR/TYPE: warmes Off-White, dunkle Tinte, Eisenhower-Farben; Inter.
+/* VOICE: ruhig, klar, erwachsen. IDEA: ein gemeinsamer Notizblock für zwei.
+   PICTURE: die Liste. COLOUR/TYPE: Indigo und Mint wie das Icon, kühles Off-White bzw. Nachtblau; Inter.
    LAYOUT: eine Spalte, Handy zuerst, Reiter unten. */
-:root{color-scheme:light dark;--bg:light-dark(#faf9f5,#1f1e1c);--card:light-dark(#fff,#2a2926);--ink:light-dark(#2b2a27,#ece9e2);--mute:light-dark(#77736a,#a39f95);--line:light-dark(#e8e5dc,#3a3934);--acc:light-dark(#c4623f,#e08a68);--A:#c8553d;--B:#3f78b5;--C:#cf9a2e;--D:#8f8b82;--p1:light-dark(#2f8f83,#4fb3a6);--p2:light-dark(#8a5cb8,#b08ad6)}
+:root{color-scheme:light dark;--bg:light-dark(#F4F6FA,#121629);--card:light-dark(#FFFFFF,#1C2140);--ink:light-dark(#1B2240,#E8EBF5);--mute:light-dark(#596078,#A6ACC2);--line:light-dark(#E1E5EE,#2E3456);--pri:light-dark(#23305E,#7FD1C2);--on-pri:light-dark(#FFFFFF,#121629);--acc:light-dark(#23786C,#7FD1C2);--late:light-dark(#B4472F,#F2917A);--A:light-dark(#C9573D,#F2917A);--B:light-dark(#3E6FC2,#7FA6EA);--C:light-dark(#B07D16,#F0C060);--D:light-dark(#868CA3,#8E95AD);--p1:light-dark(#23786C,#7FD1C2);--p2:light-dark(#6A4FB0,#B7A3EE);--on-bar:light-dark(#FFFFFF,#121629)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 input,select{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px;width:100%}
 input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.btn{min-height:46px;padding:0 18px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
+.btn{min-height:46px;padding:0 18px;border:0;border-radius:12px;background:var(--pri);color:var(--on-pri);font-weight:500;cursor:pointer}
 .btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
 .wrap{max-width:640px;margin:0 auto;padding:20px 16px 110px}
 h1{font-size:32px;line-height:1.05;font-weight:600;margin:4px 0 16px}
@@ -28,7 +29,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 .stack{display:grid;gap:10px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chip{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:none;font-size:14px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
-.chip.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.chip.on{border-color:var(--pri);background:var(--pri);color:var(--on-pri)}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -93,7 +94,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 .tag.wait{border-style:dashed}
 .ico{width:36px;height:32px;border:1px solid var(--line);border-radius:16px;background:none;display:inline-grid;place-items:center;cursor:pointer;color:var(--mute);text-decoration:none}
 .ico svg{width:17px;height:17px}
-.late{color:var(--A);font-weight:500}
+.late{color:var(--late);font-weight:500}
 .empty{color:var(--mute);text-align:center;padding:36px 0}
 </style>
 <details class="card" id="newbox" open>
@@ -121,7 +122,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 .wk small{color:var(--mute);font-size:12px}
 .sb-row{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:8px;font-size:14px}
 .sb{position:relative;display:flex;height:28px;border-radius:8px;overflow:hidden;background:var(--line)}
-.sb>div{display:flex;align-items:center;color:#fff;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden}
+.sb>div{display:flex;align-items:center;color:var(--on-bar);font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden}
 .sb .l{background:var(--p1);justify-content:flex-start;padding-left:8px}
 .sb .r{background:var(--p2);justify-content:flex-end;padding-right:8px}
 .sb .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55}
@@ -154,7 +155,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 <button type="button" class="btn ghost" id="push-test" hidden>Test-Nachricht an mich</button>
 <button type="button" class="btn ghost" id="push-aus" hidden>Auf diesem Gerät ausschalten</button></div>
 <p style="margin-top:16px"><button class="btn ghost" id="logout">Abmelden</button></p>
-<p class="mute">Overload · Version 0.6</p>
+<p class="mute">Overload · Version 0.6.1</p>
 </div>
 </div>
 <nav class="nav" role="tablist">
@@ -182,7 +183,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 /* ---------- Einstellungen der Verbindung (öffentlich, siehe Theorieblock) ---------- */
 const SB_URL = "https://gdzolhegggkbjdcxsnda.supabase.co";
 const SB_KEY = "sb_publishable_MKaRf_5dqjH1LKnUgV94-w_K2nht5kF";
-const VERSION = "0.6";
+const VERSION = "0.6.1";
 
 /* ---------- Alle Texte an einer Stelle (Vorbereitung Mehrsprachigkeit) ---------- */
 const PRIO = {A:{n:"Wichtig & dringend",k:"sofort"},B:{n:"Wichtig",k:"planen"},C:{n:"Dringend",k:"kurz halten"},D:{n:"Weder noch",k:"später"}};
