@@ -104,6 +104,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 <div class="row"><select id="n-mode" style="width:auto"><option value="keins">Kein Datum</option><option value="datum">Datum</option><option value="zeit">Datum + Uhrzeit</option></select>
 <input id="n-date" type="date" style="width:auto" hidden><input id="n-time" type="time" style="width:auto" hidden></div>
 <div class="row"><input id="n-dur" type="number" inputmode="numeric" min="1" placeholder="Dauer in Min. (freiwillig)" style="flex:1"><label class="row mute" style="gap:6px"><input id="n-priv" type="checkbox" style="width:20px;min-height:20px"> privat</label></div>
+<div class="row" id="n-ged" hidden style="gap:8px;align-items:center"><span class="mute" style="font-size:14px">Wer hat daran gedacht?</span><button type="button" class="chip on" data-g="ich">Ich</button><button type="button" class="chip" data-g="partner" id="n-ged-p">Partner</button></div>
 <button class="btn">Eintragen</button>
 </form>
 </details>
@@ -148,8 +149,12 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 <label class="stack" style="gap:4px"><span class="mute">Wochenauswertung sonntags um</span><input id="s-ausw" type="time"></label>
 <button class="btn">Speichern</button>
 </form>
+<div class="card stack" id="pushbox" style="margin-top:16px"><b>Benachrichtigungen</b><span class="mute" id="push-st">Wird geprüft …</span>
+<button type="button" class="btn" id="push-an" hidden>Benachrichtigungen einschalten</button>
+<button type="button" class="btn ghost" id="push-test" hidden>Test-Nachricht an mich</button>
+<button type="button" class="btn ghost" id="push-aus" hidden>Auf diesem Gerät ausschalten</button></div>
 <p style="margin-top:16px"><button class="btn ghost" id="logout">Abmelden</button></p>
-<p class="mute">Overload · Version 0.5</p>
+<p class="mute">Overload · Version 0.6</p>
 </div>
 </div>
 <nav class="nav" role="tablist">
@@ -177,7 +182,7 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:600}
 /* ---------- Einstellungen der Verbindung (öffentlich, siehe Theorieblock) ---------- */
 const SB_URL = "https://gdzolhegggkbjdcxsnda.supabase.co";
 const SB_KEY = "sb_publishable_MKaRf_5dqjH1LKnUgV94-w_K2nht5kF";
-const VERSION = "0.5";
+const VERSION = "0.6";
 
 /* ---------- Alle Texte an einer Stelle (Vorbereitung Mehrsprachigkeit) ---------- */
 const PRIO = {A:{n:"Wichtig & dringend",k:"sofort"},B:{n:"Wichtig",k:"planen"},C:{n:"Dringend",k:"kurz halten"},D:{n:"Weder noch",k:"später"}};
@@ -202,6 +207,7 @@ document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".nav button").forEach(x=>x.setAttribute("aria-selected",x===b));
   document.querySelectorAll(".tab-v").forEach(t=>t.hidden=t.id!==b.dataset.t);
   if(b.dataset.t==="t-woche")loadWoche();
+  if(b.dataset.t==="t-set")pushStatus().catch(()=>{});
 });
 
 /* ---------- Anmeldung ---------- */
@@ -276,8 +282,8 @@ const notesOf=id=>notes.filter(x=>x.task_id===id);
 function renderAll(){
   $("hello").textContent="Hallo "+(me.name||"");
   $("who").textContent=partner?"mit "+(partner.name||partner.email):"noch ohne Partner";
-  renderList();renderArc();renderPar();renderSet();
-  showInfos();showDateInfos();nextPopup();
+  renderList();renderArc();renderPar();renderSet();renderGed();
+  showInfos();showDateInfos();showGedachtInfos();nextPopup();
   if(!$("t-woche").hidden)loadWoche();
 }
 function renderPrio(){
@@ -296,6 +302,7 @@ function row(t){
   else if(partner&&t.eingetragen_von===user.id)zu='<span class="tag wait">wartet auf '+esc(partner.name||"Partner")+'</span>';
   else zu="";
   if(t.beide_gedacht)zu='<span class="tag" style="border-color:var(--acc)">Ihr habt beide daran gedacht</span>'+zu;
+  if(t.gedacht_von&&t.gedacht_von!==t.eingetragen_von)zu+='<span class="tag">gedacht: '+esc(pname(t.gedacht_von))+'</span>';
   const nn=notesOf(t.id).length;
   return'<li class="item" data-id="'+esc(t.id)+'" style="--pc:var(--'+t.prioritaet+')">'+
    '<button class="chk" data-a="done" aria-label="Erledigt"><span></span></button>'+
@@ -356,6 +363,12 @@ function renderSet(){
 /* ---------- Neue Aufgabe ---------- */
 $("n-prio").onclick=e=>{const b=e.target.closest("[data-p]");if(b){newPrio=b.dataset.p;renderPrio()}};
 $("n-mode").onchange=()=>{const m=$("n-mode").value;$("n-date").hidden=m==="keins";$("n-time").hidden=m!=="zeit";if(m!=="keins"&&!$("n-date").value)$("n-date").value=today()};
+let gedachtPartner=false;
+function renderGed(){const box=$("n-ged");box.hidden=!partner||$("n-priv").checked;
+  $("n-ged-p").textContent=partner?(partner.name||"Partner"):"Partner";
+  box.querySelectorAll("[data-g]").forEach(b=>b.classList.toggle("on",(b.dataset.g==="partner")===gedachtPartner))}
+$("n-ged").onclick=e=>{const b=e.target.closest("[data-g]");if(b){gedachtPartner=b.dataset.g==="partner";renderGed()}};
+$("n-priv").onchange=renderGed;
 $("newf").onsubmit=async e=>{
   e.preventDefault();
   if(!newPrio)return toast("Bitte eine Priorität wählen (Pflichtfeld).");
@@ -363,9 +376,10 @@ $("newf").onsubmit=async e=>{
   const row={titel:$("n-title").value.trim(),prioritaet:newPrio,privat:$("n-priv").checked,
     faellig_datum:m==="keins"?null:($("n-date").value||null),faellig_zeit:m==="zeit"?($("n-time").value||null):null,
     geschaetzte_dauer_min:dur>0?dur:null};
+  if(gedachtPartner&&partner&&!row.privat)row.gedacht_von=partner.id;
   if(!row.titel)return;
   const r=await sb.from("tasks").insert(row).select("id");if(r.error)return fail(r.error);
-  $("newf").reset();newPrio="";renderPrio();$("n-date").hidden=$("n-time").hidden=true;
+  $("newf").reset();newPrio="";renderPrio();$("n-date").hidden=$("n-time").hidden=true;gedachtPartner=false;renderGed();
   if(!r.data||!r.data.length)toast("Ihr habt beide daran gedacht! "+(partner?partner.name||"Dein Partner":"Dein Partner")+" hatte das auch schon eingetragen.");
   else toast(row.privat||!partner?"Eingetragen":"Eingetragen. Dein Partner sieht die Aufgabe zu einem zufälligen Zeitpunkt.");
   refresh();
@@ -399,6 +413,44 @@ $("setf").onsubmit=async e=>{
   r=await sb.from("couples").update({nachtruhe_ignorieren:$("s-ign").checked,nachtruhe_von:$("s-von").value,nachtruhe_bis:$("s-bis").value,
     d_sammel_wochentag:+$("s-dtag").value,d_sammel_uhrzeit:$("s-dzeit").value,auswertung_uhrzeit:$("s-ausw").value}).eq("id",couple.id);
   if(r.error)return fail(r.error);toast("Gespeichert");refresh();
+};
+
+/* ---------- Push-Benachrichtigungen ---------- */
+const pushOk=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+function b64uBytes(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+async function pushStatus(){
+  const st=$("push-st"),an=$("push-an"),aus=$("push-aus"),test=$("push-test");
+  an.hidden=aus.hidden=test.hidden=true;
+  if(!pushOk()){st.textContent="Dieses Gerät oder dieser Browser unterstützt keine Benachrichtigungen. Tipp: Overload als App auf dem Startbildschirm installieren.";return}
+  if(Notification.permission==="denied"){st.textContent="Benachrichtigungen sind für Overload blockiert. Du kannst sie in den Browser- bzw. App-Einstellungen wieder erlauben.";return}
+  const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+  if(sub){st.textContent="Auf diesem Gerät eingeschaltet. Du bekommst eine Nachricht, sobald eine neue Aufgabe deines Partners für dich sichtbar wird.";aus.hidden=test.hidden=false}
+  else{st.textContent="Aus. Schalte sie ein, damit du neue Aufgaben auch mitbekommst, wenn die App geschlossen ist.";an.hidden=false}
+}
+$("push-an").onclick=async()=>{
+  try{
+    if(await Notification.requestPermission()!=="granted")return pushStatus();
+    const k=await sb.functions.invoke("overload-push",{body:{aktion:"schluessel"}});
+    if(k.error||!k.data||!k.data.key)return toast("Der Server ist noch nicht eingerichtet (öffentlicher Schlüssel fehlt).");
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(k.data.key)});
+    const j=sub.toJSON();
+    await sb.from("push_subscriptions").delete().eq("endpoint",j.endpoint);
+    const r=await sb.from("push_subscriptions").insert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});
+    if(r.error){await sub.unsubscribe();return fail(r.error)}
+    toast("Benachrichtigungen eingeschaltet");
+  }catch(err){toast("Einschalten hat nicht geklappt: "+(err&&err.message||err))}
+  pushStatus();
+};
+$("push-aus").onclick=async()=>{
+  const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+  if(sub){await sb.from("push_subscriptions").delete().eq("endpoint",sub.endpoint);await sub.unsubscribe()}
+  toast("Benachrichtigungen auf diesem Gerät ausgeschaltet");pushStatus();
+};
+$("push-test").onclick=async()=>{
+  const r=await sb.functions.invoke("overload-push",{body:{}});
+  if(r.error)return toast("Test fehlgeschlagen: "+r.error.message);
+  toast(r.data&&r.data.gesendet?"Test-Nachricht verschickt. Sie sollte gleich erscheinen.":"Kein Gerät erreicht. Schalte die Benachrichtigungen aus und wieder ein.");
 };
 
 /* ---------- Dialoge ---------- */
@@ -443,6 +495,14 @@ function popDone(t,noteTxt){
 }
 
 // Info an die eintragende Person: "Ist erledigt"
+async function showGedachtInfos(){
+  const neu=tasks.filter(t=>t.gedacht_von===user.id&&t.eingetragen_von!==user.id&&t.gedacht_info_gesehen===false);
+  if(!neu.length)return;
+  setTimeout(()=>{toast((partner&&partner.name||"Dein Partner")+" hat "+neu.map(t=>"„"+t.titel+"“").join(", ")+" eingetragen und vermerkt, dass du daran gedacht hast.");
+    clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").hidden=true,8000)},8000);
+  neu.forEach(t=>t.gedacht_info_gesehen=true);
+  const r=await sb.from("tasks").update({gedacht_info_gesehen:true}).in("id",neu.map(t=>t.id));if(r.error)fail(r.error);
+}
 async function showInfos(){
   const neu=tasks.filter(t=>t.eingetragen_von===user.id&&t.antwort==="erledigt"&&!t.info_gesehen);
   if(!neu.length)return;
@@ -524,7 +584,7 @@ async function loadWoche(){
   h+='<div class="card stack"><b>Verlauf der letzten 4 Wochen</b><table class="wk"><thead><tr><th>Woche</th><th>Gedacht</th><th>Übernommen</th><th>Erledigt</th><th>Beide</th></tr></thead><tbody>'+
     wochen.slice().reverse().map(w=>'<tr><td>'+kw(w)+'</td>'+["gedacht","uebernommen","erledigt"].map(k=>'<td>'+ppl.map(p=>+get(w,p)[k]||0).join(" · ")+'</td>').join("")+'<td>'+beide(w)+'</td></tr>').join("")+
     '</tbody></table>'+(ppl.length>1?'<div class="mute">Reihenfolge der Zahlen: '+ppl.map(p=>esc(nm(p))).join(" · ")+'</div>':'')+'</div>';
-  h+='<p class="mute">Gezählt werden nur gemeinsame Aufgaben, die schon für beide sichtbar sind. „Gedacht“ zählt für die Person, die eine Aufgabe zuerst eingetragen hat, auch wenn sie weitergegeben wurde.</p>';
+  h+='<p class="mute">Gezählt werden nur gemeinsame Aufgaben, die schon für beide sichtbar sind. „Gedacht“ zählt für die Person, die beim Eintragen als „daran gedacht“ angegeben wurde (Standard: wer einträgt), auch wenn die Aufgabe weitergegeben wurde.</p>';
   $("woche").innerHTML=h;
 }
 

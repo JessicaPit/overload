@@ -1,6 +1,6 @@
-// Overload · Service Worker · Version 0.5
+// Overload · Service Worker · Version 0.6
 // Bei jeder neuen Version die Nummer in CACHE erhöhen.
-const CACHE = "overload-v0.5";
+const CACHE = "overload-v0.6";
 const FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -19,4 +19,19 @@ self.addEventListener("fetch", e => {
       .catch(() => caches.match(e.request))
   );
 });
-// Platz für Sitzung 6: hier empfängt die App später Push-Nachrichten.
+// Push-Nachricht vom Server empfangen und anzeigen (seit Version 0.6)
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Overload", {
+    body: d.body || "", icon: "icon-192.png", badge: "icon-192.png", data: { url: d.url || "./" }
+  }));
+});
+// Tipp auf die Nachricht: App öffnen (oder in den Vordergrund holen)
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    for (const c of list) if (c.url.startsWith(self.registration.scope) && "focus" in c) return c.focus();
+    return clients.openWindow((e.notification.data && e.notification.data.url) || "./");
+  }));
+});
